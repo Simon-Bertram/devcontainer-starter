@@ -54,7 +54,7 @@ Do **not** set a global `CI=1` in the image. pnpm then refuses an outdated lockf
 
 Worker bindings do **not** read `containerEnv`. Put app secrets in `.dev.vars`, not in `containerEnv`, so every shell and agent cannot read them with `printenv`.
 
-Export the Cloudflare variables on the host before reopening, or run `pnpm exec wrangler login` in the container.
+Export the Cloudflare variables on the host before reopening, or run `pnpm exec wrangler login` in the container. Step-by-step instructions are in [Cloudflare credentials](../docs/bootstrap-guide.md#cloudflare-credentials-cloudflare-projects-only).
 
 ## Volumes
 

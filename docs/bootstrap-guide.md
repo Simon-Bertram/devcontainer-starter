@@ -7,15 +7,52 @@ Start a new project from `devcontainer-starter` in five steps: create the repo, 
 - Docker Desktop is running.
 - The Dev Containers extension is installed in Cursor or VS Code.
 - `gh auth status` shows you are signed in to GitHub.
-- For Cloudflare projects, export these on the host **before** reopening in the container (they become `containerEnv`):
+- For Cloudflare projects, set up the credentials described in [Cloudflare credentials](#cloudflare-credentials-cloudflare-projects-only) **before** you reopen in the container.
 
-  ```bash
-  export CLOUDFLARE_ACCOUNT_ID=...
-  export CLOUDFLARE_API_TOKEN=...
-  export ALCHEMY_PASSWORD=...   # only for Alchemy projects; same value everywhere you deploy
-  ```
+### Cloudflare credentials (Cloudflare projects only)
 
-  Restart the editor after adding them to a shell profile so it picks them up.
+Skip this for projects that do not deploy to Cloudflare. You can also skip it and run `pnpm exec wrangler login` inside the container instead.
+
+**What this does.** The "host" is your Mac, not the container's terminal. When the container is created, it copies three variables from your Mac's environment into itself (`.devcontainer/devcontainer.json` maps each one with `${localEnv:NAME}`). That lets Wrangler and Alchemy deploy without a separate login in the container. If a variable is not set on your Mac at that moment, it is empty in the container.
+
+**1. Get the values.**
+
+| Variable | Where it comes from |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → **Workers & Pages** → Overview, in the right sidebar. It is also the hex string in the dashboard URL after `dash.cloudflare.com/`. |
+| `CLOUDFLARE_API_TOKEN` | Dashboard → **My Profile** → **API Tokens** → **Create Token**. Use the **Edit Cloudflare Workers** template and limit it to your account. The token is shown once, so copy it now. |
+| `ALCHEMY_PASSWORD` | Alchemy projects only. You choose it: generate one with `openssl rand -base64 32`. It encrypts secrets in the `.alchemy` state, so use the same value on every machine and in CI. Keep it in a password manager: without it you cannot decrypt existing state. |
+
+**2. Export them on your Mac.** Add the lines to `~/.zshrc` (macOS default shell), then reload it:
+
+```bash
+# ~/.zshrc
+export CLOUDFLARE_ACCOUNT_ID=your-account-id
+export CLOUDFLARE_API_TOKEN=your-api-token
+export ALCHEMY_PASSWORD=your-password   # Alchemy projects only
+```
+
+```bash
+source ~/.zshrc
+echo $CLOUDFLARE_ACCOUNT_ID   # should print your account ID
+```
+
+This stores the secrets as plain text in `~/.zshrc`, so keep that file out of any public dotfiles repo.
+
+**3. Make the editor see them.** Cursor and VS Code only inherit the environment they were started with. Fully quit the editor (Cmd+Q, not just close the window) and reopen it. Alternatively, launch it from a terminal where you ran `source ~/.zshrc`, with `cursor .` or `code .`.
+
+**4. Reopen in the container.** Run **Dev Containers: Reopen in Container**. If the container already exists, run **Dev Containers: Rebuild Container** instead: the variables are only read when the container is created, so changing a value later also needs a rebuild.
+
+**5. Check inside the container.**
+
+```bash
+printenv | grep -E 'CLOUDFLARE|ALCHEMY'   # the variables are listed with values
+pnpm exec wrangler whoami                 # after wrangler is installed in the project
+```
+
+If a variable is missing or empty, it was not exported before the container was created. Fix steps 2 and 3, then rebuild.
+
+These variables are for deploy tooling only. Worker runtime secrets go in `.dev.vars` (see [After bootstrap](#5-after-bootstrap)), not here.
 
 ## 1. Create the repo from the template
 
@@ -149,7 +186,7 @@ Do not use this for a root `package.json` that is only a script runner. That is 
 | Corepack or pnpm complains about the `packageManager` field | The value is not an exact version (`pnpm@12` or `pnpm@latest`). Use a full `pnpm@x.y.z`. |
 | pnpm refuses an outdated lockfile | A global `CI=1` is set. Unset it. Do not set it in the image. |
 | Editing with Grok does not format | The hook is not trusted (`/hooks-trust`), or `.grok/hooks/ultracite.json` is gitignored away. |
-| Cloudflare variables are empty in the container | They were not exported on the host before reopening. Export them, restart the editor, reopen. |
+| Cloudflare variables are empty in the container | They were not exported on the host before the container was created. Export them, fully restart the editor, then run **Dev Containers: Rebuild Container**. See [Cloudflare credentials](#cloudflare-credentials-cloudflare-projects-only). |
 | Vite or Astro misses file edits | Set `server.watch.usePolling` in the config. Not on day one. |
 | Installs are slow in a monorepo | Only the root `node_modules` is a volume. Add a volume mount per `apps/*/node_modules` in `devcontainer.json`. |
 
