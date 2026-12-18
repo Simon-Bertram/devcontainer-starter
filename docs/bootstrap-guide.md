@@ -1,0 +1,161 @@
+# Bootstrap a new project
+
+Start a new project from `devcontainer-starter` in five steps: create the repo, reopen in the container, scaffold the app, run `bootstrap.sh`, trust the hook.
+
+## Before you start (once per machine)
+
+- Docker Desktop is running.
+- The Dev Containers extension is installed in Cursor or VS Code.
+- `gh auth status` shows you are signed in to GitHub.
+- For Cloudflare projects, export these on the host **before** reopening in the container (they become `containerEnv`):
+
+  ```bash
+  export CLOUDFLARE_ACCOUNT_ID=...
+  export CLOUDFLARE_API_TOKEN=...
+  export ALCHEMY_PASSWORD=...   # only for Alchemy projects; same value everywhere you deploy
+  ```
+
+  Restart the editor after adding them to a shell profile so it picks them up.
+
+## 1. Create the repo from the template
+
+```bash
+gh repo create my-app --template Simon-Bertram/devcontainer-starter --private --clone
+cd my-app
+```
+
+A template repo gives you the files with no starter history and no `origin` pointing back at the starter. Do not `git clone` the starter itself.
+
+You can also use **Use this template** on the GitHub page.
+
+## 2. Reopen in the container
+
+Open `my-app` in Cursor, then Command Palette → **Dev Containers: Reopen in Container**.
+
+The first build takes a few minutes. `post-create.sh` then chowns the named volumes. It skips `pnpm install` because there is no `package.json` yet.
+
+Check the toolchain in the container terminal:
+
+```bash
+node -v    # v24.x
+pnpm -v    # 12.x
+uv --version
+```
+
+## 3. Scaffold the app
+
+Do this inside the container. The prompts change per project, so the template leaves them to you:
+
+```bash
+pnpm create better-t-stack@latest
+# or: pnpm create astro@latest, pnpm create cloudflare@latest, ...
+```
+
+Use pnpm. Do not use `npm create` or `npx`: they leave a `package-lock.json`.
+
+If the tool needs an empty directory, scaffold into a subfolder (for example `web/`) and use `--dir web` in step 4.
+
+Then pin pnpm in the root `package.json` (or the app's, if it is in a subfolder) to the same exact version as `PNPM_VERSION` in `.devcontainer/Dockerfile`:
+
+```json
+"packageManager": "pnpm@12.29.0"
+```
+
+Run `pnpm install`.
+
+## 4. Run `bootstrap.sh`
+
+`bootstrap.sh` runs `ultracite init` once with the project defaults:
+
+| Choice | Value |
+| --- | --- |
+| Linter and formatter | Oxlint + Oxfmt |
+| Editors | `cursor` and `universal` (writes `.vscode/settings.json`) |
+| Agent rules | Ultracite block merged into `AGENTS.md` |
+| Agent hook | Grok Build (`.grok/hooks/ultracite.json`) |
+| Skill | Ultracite day-to-day skill installed |
+| Type-aware linting | Off |
+| Git hooks | Off unless you pass `--lefthook` |
+
+Pick the form that matches your layout:
+
+```bash
+./bootstrap.sh                               # app at the repo root
+./bootstrap.sh --frameworks "astro vitest"   # add framework presets
+./bootstrap.sh --dir web --frameworks astro  # app in web/
+./bootstrap.sh --lefthook                    # also format staged files on commit
+```
+
+- `--frameworks` takes the whole repo's presets: `astro`, `react`, `vitest`, `playwright`, `drizzle`, and so on. Preact islands in an Astro app use `astro` only. A Sanity Studio package uses `react` only.
+- `--lefthook` only works with the app at the repo root. Add it when people commit from this clone and nothing else owns pre-commit. Skip it for spikes.
+- With `--dir`, init would put `.grok/` inside the app folder, where Grok Build does not read it. The script leaves `--hooks` off and writes the hook at the repo root instead: `pnpm --dir <app> exec ultracite fix --hook`.
+
+### Monorepo with different frameworks per package
+
+`bootstrap.sh` does not map frameworks to workspaces. Run init yourself, from the repo root:
+
+```bash
+pnpm dlx ultracite init \
+  --pm pnpm \
+  --linter oxlint \
+  --frameworks vitest \
+  --workspace-framework apps/web=astro apps/web=react apps/docs=astro \
+  --editors cursor universal \
+  --agents cursor-cli \
+  --hooks grok \
+  --install-skill
+```
+
+Repeat a path to give one package two presets. Any setup flag skips every prompt, and anything you leave out is not installed, so list every choice in the one command. Add `--hooks grok cursor` only if Cursor Agent should auto-fix too: Grok also reads `.cursor/hooks.json`, so it then runs the fix twice per edit.
+
+Do not use this for a root `package.json` that is only a script runner. That is not a workspace.
+
+## 5. After bootstrap
+
+1. **Trust the hook.** In Grok Build, run `/hooks-trust` once for the project. Project hooks do not run until you do.
+2. **Check, do not mass-fix.**
+
+   ```bash
+   pnpm exec ultracite doctor
+   pnpm exec ultracite check
+   ```
+
+   Failures on existing code are normal on day one. Do not run a full-tree `ultracite fix` unless you want one dedicated format commit.
+3. **Astro apps.** Confirm `astro: true` in `oxfmt.config.*` and that `@astrojs/compiler-rs` is installed. Format one `.astro` file to see it work.
+4. **Generated paths.** Add `.astro/**`, `.wrangler/**`, `**/worker-configuration.d.ts` and similar to the Oxlint and Oxfmt `ignorePatterns`. Oxlint workspace configs do not inherit them via `extends`, so restate them there.
+5. **Replace the `AGENTS.md` stub.** Add your stack, layout and commands above the Ultracite block. Keep your changes outside that block: re-running `init` replaces it.
+6. **Secrets.** Copy `.env.example` and `.dev.vars.example` locally. App secrets go in `.dev.vars` (gitignored), not in `containerEnv`. Worker bindings never read `containerEnv`.
+7. **Cloudflare resources.** Create KV namespaces, D1 databases, and so on after the Wrangler config exists. The container does not create them.
+8. Commit.
+
+## What the template gives you
+
+| File | Purpose |
+| --- | --- |
+| `.devcontainer/Dockerfile` | Debian Trixie, Node 24, pnpm 12 via Corepack, uv |
+| `.devcontainer/devcontainer.json` | Per-repo named volumes, Cloudflare env, ports 4321 and 3000, Oxc and Astro extensions |
+| `.devcontainer/scripts/post-create.sh` | Chowns the volumes, then runs `pnpm install` if there is a `package.json` |
+| `.devcontainer/README.md` | Container details: secrets, volumes, HMR |
+| `.dockerignore` | Keeps `node_modules`, secrets and caches out of the image context |
+| `.cursorignore`, `.cursorindexingignore` | Keep secrets, caches and lockfiles away from the model and out of the index |
+| `AGENTS.md` | Stub for you to fill in; Ultracite merges its block into it |
+| `bootstrap.sh` | One-shot Ultracite setup (step 4) |
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| `EACCES` on `node_modules`, `.wrangler`, `.alchemy` or the pnpm store | A named volume is still root-owned. Run `bash .devcontainer/scripts/post-create.sh`. |
+| `pnpm -v` is not 12 | Image out of date. Rebuild: **Dev Containers: Rebuild Container**. |
+| Corepack or pnpm complains about the `packageManager` field | `packageManager` and `PNPM_VERSION` differ. Make them the same exact version. |
+| pnpm refuses an outdated lockfile | A global `CI=1` is set. Unset it. Do not set it in the image. |
+| Editing with Grok does not format | The hook is not trusted (`/hooks-trust`), or `.grok/hooks/ultracite.json` is gitignored away. |
+| Cloudflare variables are empty in the container | They were not exported on the host before reopening. Export them, restart the editor, reopen. |
+| Vite or Astro misses file edits | Set `server.watch.usePolling` in the config. Not on day one. |
+| Installs are slow in a monorepo | Only the root `node_modules` is a volume. Add a volume mount per `apps/*/node_modules` in `devcontainer.json`. |
+
+## Changing the template
+
+- **Bump pnpm:** change `PNPM_VERSION` in the Dockerfile, then update `packageManager` in your projects to match.
+- **Rebuild an existing project's container:** Rebuild Container, or pull the changed `.devcontainer/` files across by hand. A template copy does not stay linked to the starter.
+- **Change the Ultracite defaults:** edit `bootstrap.sh`, and the `ultracite-setup` skill (`references/chooser.md`) so the two agree.
