@@ -80,6 +80,28 @@ pnpm -v    # latest stable pnpm
 
 ## 3. Scaffold the app
 
+### Wrangler or Alchemy
+
+There is one template, not one per tool. The container is identical for both, and the deploy tool is chosen when you scaffold: better-t-stack asks and generates either a `wrangler.jsonc` or an `alchemy.run.ts`. Two templates would only duplicate the Dockerfile, pnpm, Ultracite and `bootstrap.sh`, and drift apart.
+
+**Default to Wrangler.** It is Cloudflare's own CLI, gets new Cloudflare features first, and any Cloudflare developer already knows `wrangler.jsonc`. It fits a single Worker or a small Astro or Hono app with a handful of bindings (D1, R2, KV, AI), and it needs no extra abstraction.
+
+**Choose Alchemy** when you need:
+
+- preview environments per PR or stage that are created and torn down automatically
+- several Workers, queues, buckets and routes wired together, where config, dashboard and code keep drifting
+- infrastructure reviewed like application code, in TypeScript
+
+What Alchemy costs:
+
+- **Effect in the infra file.** Alchemy v2's `alchemy.run.ts` uses Effect generators (`Alchemy.Stack`, `yield*`). Worker code can stay a plain `async fetch` handler typed with `Cloudflare.InferEnv`. Alchemy v1 used `async/await`, and v1 state is not compatible with v2, so check which version the scaffolder generates.
+- **State.** v2 defaults to `Cloudflare.state()`, kept in your Cloudflare account. Local state (`State.localState()`, and v1) lives in `.alchemy` on a Docker volume that exists only on this machine. See [Wrangler or Alchemy in the container](../.devcontainer/README.md#wrangler-or-alchemy-in-the-container).
+- **Younger ecosystem.** Docs and versions drift more often than Wrangler's.
+
+Either way, database migrations and Durable Object migrations need an explicit rollout plan. No tool does that for you. Keep app code separate from deploy scripts, so moving from Wrangler to Alchemy later is a cutover, not a rewrite.
+
+### Run the scaffolder
+
 Do this inside the container. The prompts change per project, so the template leaves them to you:
 
 ```bash
@@ -187,6 +209,8 @@ Do not use this for a root `package.json` that is only a script runner. That is 
 | pnpm refuses an outdated lockfile | A global `CI=1` is set. Unset it. Do not set it in the image. |
 | Editing with Grok does not format | The hook is not trusted (`/hooks-trust`), or `.grok/hooks/ultracite.json` is gitignored away. |
 | Cloudflare variables are empty in the container | They were not exported on the host before the container was created. Export them, fully restart the editor, then run **Dev Containers: Rebuild Container**. See [Cloudflare credentials](#cloudflare-credentials-cloudflare-projects-only). |
+| Alchemy has no state on another machine or in CI, or cannot decrypt it | The project uses local state (`.alchemy` is a volume on one machine), or `ALCHEMY_PASSWORD` differs between machines. Use the same password everywhere, or switch to `Cloudflare.state()`. |
+| Alchemy uses the wrong Cloudflare account | `alchemy-home-config` is shared by every project. Make it per-repo in `devcontainer.json`. See the [container README](../.devcontainer/README.md#wrangler-or-alchemy-in-the-container). |
 | Vite or Astro misses file edits | Set `server.watch.usePolling` in the config. Not on day one. |
 | Installs are slow in a monorepo | Only the root `node_modules` is a volume. Add a volume mount per `apps/*/node_modules` in `devcontainer.json`. |
 
