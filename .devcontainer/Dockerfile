@@ -16,11 +16,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 		python3 make g++ \
 	&& apt-get clean
 
-# uv for Python projects (downloads CPython per project .python-version)
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
-	&& mv /root/.local/bin/uv /usr/local/bin/uv \
-	&& mv /root/.local/bin/uvx /usr/local/bin/uvx
-
 # New projects use pnpm 12. Pin an exact release here and in package.json
 # "packageManager" (Corepack must stay in sync).
 # Do NOT set global CI=1: pnpm refuses outdated lockfiles and Astro/Vite change
@@ -35,8 +30,6 @@ RUN npm uninstall -g pnpm || true \
 ENV PNPM_HOME="/home/node/.local/share/pnpm"
 ENV PNPM_STORE_DIR="/home/node/.local/share/pnpm/store"
 ENV PATH="${PNPM_HOME}:${PNPM_HOME}/bin:${PATH}"
-# uv installs project Python here (writable by remoteUser node)
-ENV UV_PYTHON_INSTALL_DIR="/home/node/.local/share/uv/python"
 
 # XDG dirs created during root RUN steps stay root:root otherwise, so the node
 # user cannot mkdir under ~/.local/share (e.g. better-t-stack history).
