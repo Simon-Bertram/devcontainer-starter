@@ -2,19 +2,6 @@
 node_modules
 **/node_modules
 .pnpm-store
-.venv
-**/.venv
-
-# --- Python / UV ---
-**/__pycache__
-*.py[cod]
-*$py.class
-*.egg-info
-.ruff_cache
-.mypy_cache
-.pytest_cache
-.uv
-wheels/
 
 # --- Build outputs & tooling caches ---
 dist

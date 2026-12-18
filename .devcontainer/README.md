@@ -1,6 +1,6 @@
 # Dev Container
 
-Debian **Trixie** + **Node 24** + **pnpm 12** (Corepack) + **uv**. Default web port is **4321** (Astro). Port **3000** is for a separate server app (for example better-t-stack).
+Debian **Trixie** + **Node 24** + latest **pnpm** (Corepack). Default web port is **4321** (Astro). Port **3000** is for a separate server app (for example better-t-stack).
 
 ## New project
 
@@ -18,8 +18,7 @@ Verify:
 
 ```bash
 node -v    # v24.x
-pnpm -v    # 12.x
-uv --version
+pnpm -v    # latest stable
 ```
 
 ## bootstrap.sh
@@ -39,10 +38,9 @@ Then trust the hook once in Grok Build with `/hooks-trust`.
 
 ## pnpm version
 
-The version lives in two places that must match:
+The image installs the latest stable pnpm (the npm `latest` tag) when it is built. Docker caches that layer, so you get a newer pnpm by rebuilding without cache.
 
-- `.devcontainer/Dockerfile` (`PNPM_VERSION`)
-- the app's `package.json` `"packageManager": "pnpm@<same version>"`
+Each project pins the exact version it was created with in `package.json`: `"packageManager": "pnpm@<output of pnpm -v>"`. Corepack uses that field, so a rebuilt image never changes an existing project's pnpm. Bump the field when you want to upgrade the project.
 
 Do **not** set a global `CI=1` in the image. pnpm then refuses an outdated lockfile and Astro/Vite change behavior.
 

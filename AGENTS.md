@@ -6,7 +6,7 @@ Dev Container setup: see [.devcontainer/README.md](.devcontainer/README.md).
 
 ## Stack
 
-- Package manager: **pnpm 12** (Corepack, pinned in `.devcontainer/Dockerfile` and `package.json` `packageManager`). Do not use `npm`, `npx`, or `yarn`.
+- Package manager: **pnpm** (Corepack; the exact version is pinned in `package.json` `packageManager`). Do not use `npm`, `npx`, or `yarn`.
 - Runtime: Node 24 in the Dev Container (Debian Trixie)
 - Lint and format: Ultracite (Oxlint + Oxfmt), added by `./bootstrap.sh`
 

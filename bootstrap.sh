@@ -58,10 +58,7 @@ if [[ ! -f "${TARGET}/package.json" ]]; then
 	exit 1
 fi
 
-PNPM_MAJOR="$(pnpm --version | cut -d. -f1)"
-if [[ "${PNPM_MAJOR}" != "12" ]]; then
-	echo "Warning: pnpm ${PNPM_MAJOR}.x is active; new projects use pnpm 12." >&2
-fi
+PNPM_VERSION="$(pnpm --version)"
 
 # Passing any setup flag skips every init prompt, so list every choice here.
 # `universal` writes .vscode/settings.json; the cursor CLI is not on PATH in the container.
@@ -112,7 +109,7 @@ cat <<EOF
 
 Ultracite is set up. Next:
   1. In Grok Build, run /hooks-trust once for this project.
-  2. Pin pnpm in ${APP_DIR}/package.json: "packageManager": "pnpm@<Dockerfile PNPM_VERSION>".
+  2. Pin pnpm in ${APP_DIR}/package.json: "packageManager": "pnpm@${PNPM_VERSION}" (skip if already set).
   3. pnpm exec ultracite doctor && pnpm exec ultracite check   (do not mass-run fix on day one)
   4. Astro: confirm astro: true in oxfmt.config.* and @astrojs/compiler-rs is installed.
   5. Copy .env.example / .dev.vars.example files; create Wrangler KV or Alchemy resources if the app needs them.

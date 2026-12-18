@@ -6,7 +6,8 @@
 # --- STAGE 1: BASE ---
 FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie AS base
 
-# Keep python3/make/g++ for node-gyp only (image python3 is not a project runtime).
+# python3/make/g++ are node-gyp's build toolchain for native npm addons, not a
+# Python runtime for the project.
 # Add libvips-dev later only if sharp is a real dependency.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 	--mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -16,16 +17,19 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 		python3 make g++ \
 	&& apt-get clean
 
-# New projects use pnpm 12. Pin an exact release here and in package.json
-# "packageManager" (Corepack must stay in sync).
+# New projects use the latest stable pnpm: the image tracks the npm `latest` tag
+# at build time (cached until you rebuild without cache). Each project pins its
+# own exact version in package.json "packageManager"; Corepack honors that.
 # Do NOT set global CI=1: pnpm refuses outdated lockfiles and Astro/Vite change
 # behavior under CI. Keep Corepack non-interactive instead.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-ENV PNPM_VERSION=12.29.0
+# Prepare into node's cache: under root's default home, remoteUser node never
+# sees the prepared version and downloads it again on first use.
+ENV COREPACK_HOME="/home/node/.cache/node/corepack"
 
 RUN npm uninstall -g pnpm || true \
 	&& corepack enable \
-	&& corepack prepare "pnpm@${PNPM_VERSION}" --activate
+	&& corepack prepare pnpm@latest --activate
 
 ENV PNPM_HOME="/home/node/.local/share/pnpm"
 ENV PNPM_STORE_DIR="/home/node/.local/share/pnpm/store"
@@ -34,8 +38,7 @@ ENV PATH="${PNPM_HOME}:${PNPM_HOME}/bin:${PATH}"
 # XDG dirs created during root RUN steps stay root:root otherwise, so the node
 # user cannot mkdir under ~/.local/share (e.g. better-t-stack history).
 RUN mkdir -p /home/node/.local/share/pnpm/store \
-	/home/node/.local/share/uv/python \
-	&& chown -R node:node /home/node/.local
+	&& chown -R node:node /home/node/.local /home/node/.cache
 
 # --- STAGE 2: DEV (Dev Container target) ---
 FROM base AS dev

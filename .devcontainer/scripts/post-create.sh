@@ -10,7 +10,6 @@ cd "${ROOT}"
 # Mounted volumes; mkdir is a no-op when the mount already created them.
 mkdir -p node_modules .wrangler .alchemy \
 	/home/node/.local/share/pnpm/store \
-	/home/node/.local/share/uv/python \
 	/home/node/.alchemy
 
 # Microsoft javascript-node image: node has NOPASSWD sudo

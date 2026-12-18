@@ -38,8 +38,7 @@ Check the toolchain in the container terminal:
 
 ```bash
 node -v    # v24.x
-pnpm -v    # 12.x
-uv --version
+pnpm -v    # latest stable pnpm
 ```
 
 ## 3. Scaffold the app
@@ -55,13 +54,13 @@ Use pnpm. Do not use `npm create` or `npx`: they leave a `package-lock.json`.
 
 If the tool needs an empty directory, scaffold into a subfolder (for example `web/`) and use `--dir web` in step 4.
 
-Then pin pnpm in the root `package.json` (or the app's, if it is in a subfolder) to the same exact version as `PNPM_VERSION` in `.devcontainer/Dockerfile`:
+Then pin pnpm in the root `package.json` (or the app's, if it is in a subfolder) to the version the container has. Run `pnpm -v` and use that exact value, for example:
 
 ```json
-"packageManager": "pnpm@12.29.0"
+"packageManager": "pnpm@12.30.1"
 ```
 
-Run `pnpm install`.
+The scaffolder may have set this already. Run `pnpm install`.
 
 ## 4. Run `bootstrap.sh`
 
@@ -132,7 +131,7 @@ Do not use this for a root `package.json` that is only a script runner. That is 
 
 | File | Purpose |
 | --- | --- |
-| `.devcontainer/Dockerfile` | Debian Trixie, Node 24, pnpm 12 via Corepack, uv |
+| `.devcontainer/Dockerfile` | Debian Trixie, Node 24, latest stable pnpm via Corepack |
 | `.devcontainer/devcontainer.json` | Per-repo named volumes, Cloudflare env, ports 4321 and 3000, Oxc and Astro extensions |
 | `.devcontainer/scripts/post-create.sh` | Chowns the volumes, then runs `pnpm install` if there is a `package.json` |
 | `.devcontainer/README.md` | Container details: secrets, volumes, HMR |
@@ -147,7 +146,7 @@ Do not use this for a root `package.json` that is only a script runner. That is 
 | --- | --- |
 | `EACCES` on `node_modules`, `.wrangler`, `.alchemy` or the pnpm store | A named volume is still root-owned. Run `bash .devcontainer/scripts/post-create.sh`. |
 | `pnpm -v` is not 12 | Image out of date. Rebuild: **Dev Containers: Rebuild Container**. |
-| Corepack or pnpm complains about the `packageManager` field | `packageManager` and `PNPM_VERSION` differ. Make them the same exact version. |
+| Corepack or pnpm complains about the `packageManager` field | The value is not an exact version (`pnpm@12` or `pnpm@latest`). Use a full `pnpm@x.y.z`. |
 | pnpm refuses an outdated lockfile | A global `CI=1` is set. Unset it. Do not set it in the image. |
 | Editing with Grok does not format | The hook is not trusted (`/hooks-trust`), or `.grok/hooks/ultracite.json` is gitignored away. |
 | Cloudflare variables are empty in the container | They were not exported on the host before reopening. Export them, restart the editor, reopen. |
@@ -156,6 +155,7 @@ Do not use this for a root `package.json` that is only a script runner. That is 
 
 ## Changing the template
 
-- **Bump pnpm:** change `PNPM_VERSION` in the Dockerfile, then update `packageManager` in your projects to match.
+- **Get a newer pnpm in the container:** rebuild without cache (**Dev Containers: Rebuild Container Without Cache**). The Dockerfile tracks the npm `latest` tag, so no edit is needed.
+- **Upgrade a project's pnpm:** change `packageManager` in that project's `package.json`. A rebuilt image never changes it.
 - **Rebuild an existing project's container:** Rebuild Container, or pull the changed `.devcontainer/` files across by hand. A template copy does not stay linked to the starter.
 - **Change the Ultracite defaults:** edit `bootstrap.sh`, and the `ultracite-setup` skill (`references/chooser.md`) so the two agree.
