@@ -1,0 +1,10 @@
+# Wrangler-generated Workers runtime types (~16k lines).
+# Regenerate with: pnpm exec wrangler types
+**/worker-configuration.d.ts
+
+# Lockfiles — useful for rare dep forensics, useless in semantic search
+**/pnpm-lock.yaml
+**/uv.lock
+
+# Editor / local IDE metadata
+**/.vscode/
